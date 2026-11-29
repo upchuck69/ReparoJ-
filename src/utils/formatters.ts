@@ -1,4 +1,4 @@
-import type { Timestamp } from 'firebase/firestore';
+import type { AppTimestamp } from '../types/reparo';
 import type { StatusChamado, StatusProposta } from '../types/reparo';
 
 export function formatarMoeda(valor: number | null | undefined): string {
@@ -12,7 +12,7 @@ export function formatarMoeda(valor: number | null | undefined): string {
 }
 
 export function formatarDataBR(
-  valor: Timestamp | Date | string | null | undefined
+  valor: AppAppTimestamp | null | undefined
 ): string {
   if (!valor) return '—';
   let data: Date;
@@ -20,8 +20,6 @@ export function formatarDataBR(
     data = new Date(valor);
   } else if (valor instanceof Date) {
     data = valor;
-  } else if (typeof (valor as Timestamp).toDate === 'function') {
-    data = (valor as Timestamp).toDate();
   } else {
     return '—';
   }
@@ -34,7 +32,7 @@ export function formatarDataBR(
 }
 
 export function formatarDataHoraBR(
-  valor: Timestamp | Date | string | null | undefined
+  valor: AppAppTimestamp | null | undefined
 ): string {
   if (!valor) return '—';
   let data: Date;
@@ -67,10 +65,9 @@ export function formatarTelefoneMask(valor: string): string {
   return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
 }
 
-export function timestampParaMs(valor: Timestamp | null | undefined): number {
+export function timestampParaMs(valor: AppTimestamp | null | undefined): number {
   if (!valor) return 0;
-  if (typeof (valor as Timestamp).toMillis === 'function') return (valor as Timestamp).toMillis();
-  const data = new Date(valor as unknown as string);
+  const data = valor instanceof Date ? valor : new Date(valor);
   return Number.isNaN(data.getTime()) ? 0 : data.getTime();
 }
 
