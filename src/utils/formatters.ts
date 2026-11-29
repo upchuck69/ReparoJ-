@@ -68,8 +68,10 @@ export function formatarTelefoneMask(valor: string): string {
 }
 
 export function timestampParaMs(valor: Timestamp | null | undefined): number {
-  if (!valor || typeof valor.toMillis !== 'function') return 0;
-  return valor.toMillis();
+  if (!valor) return 0;
+  if (typeof (valor as Timestamp).toMillis === 'function') return (valor as Timestamp).toMillis();
+  const data = new Date(valor as unknown as string);
+  return Number.isNaN(data.getTime()) ? 0 : data.getTime();
 }
 
 export function calcularIdadeCliente(dataNascimento: string): number | null {
