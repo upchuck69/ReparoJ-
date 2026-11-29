@@ -1,0 +1,475 @@
+{
+  "entities": {
+    "UsuarioPrivado": {
+      "title": "UsuarioPrivado",
+      "description": "Dados cadastrais privados e PII do usuário autenticado (somente o próprio usuário pode ler).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID do usuário no Firebase Auth."
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nome completo do usuário."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 150,
+          "description": "E-mail do usuário."
+        },
+        "telefone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 25,
+          "description": "Telefone de contato."
+        },
+        "dataNascimento": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Data de nascimento no formato YYYY-MM-DD (mínimo 18 anos)."
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["CLIENTE", "PRESTADOR"],
+          "description": "Perfil de acesso do usuário (imutável após cadastro)."
+        },
+        "descricao": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Descrição profissional ou apresentação."
+        },
+        "categorias": {
+          "type": "array",
+          "description": "Categorias de serviço atendidas (para prestadores, máximo 8)."
+        },
+        "fotoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "URL opcional da foto de perfil."
+        },
+        "mediaAvaliacoes": {
+          "type": "number",
+          "description": "Média das avaliações recebidas (0 a 5)."
+        },
+        "totalAvaliacoes": {
+          "type": "number",
+          "description": "Quantidade total de avaliações recebidas."
+        },
+        "totalConcluidos": {
+          "type": "number",
+          "description": "Quantidade de serviços concluídos."
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação."
+        },
+        "atualizadoEm": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na última atualização."
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "email",
+        "telefone",
+        "dataNascimento",
+        "tipo",
+        "descricao",
+        "categorias",
+        "fotoUrl",
+        "mediaAvaliacoes",
+        "totalAvaliacoes",
+        "totalConcluidos",
+        "criadoEm",
+        "atualizadoEm"
+      ]
+    },
+    "UsuarioPublico": {
+      "title": "UsuarioPublico",
+      "description": "Perfil público sem PII para exibição em propostas e diretório de prestadores.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["CLIENTE", "PRESTADOR"]
+        },
+        "descricao": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "categorias": {
+          "type": "array"
+        },
+        "fotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mediaAvaliacoes": {
+          "type": "number"
+        },
+        "totalAvaliacoes": {
+          "type": "number"
+        },
+        "totalConcluidos": {
+          "type": "number"
+        },
+        "ultimoChamadoConcluidoId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ultimoChamadoAvaliadoId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "atualizadoEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "tipo",
+        "descricao",
+        "categorias",
+        "fotoUrl",
+        "mediaAvaliacoes",
+        "totalAvaliacoes",
+        "totalConcluidos",
+        "criadoEm",
+        "atualizadoEm"
+      ]
+    },
+    "Chamado": {
+      "title": "Chamado",
+      "description": "Solicitação de serviço de reparo ou manutenção publicada por um cliente.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "clienteId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "clienteNome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "titulo": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "descricao": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 2000
+        },
+        "categoria": {
+          "type": "string",
+          "enum": [
+            "Elétrica",
+            "Hidráulica",
+            "Pintura",
+            "Construção e reformas",
+            "Marcenaria",
+            "Informática",
+            "Eletrodomésticos",
+            "Outros serviços"
+          ]
+        },
+        "localidade": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "bairro": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "valorEstimado": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ABERTO",
+            "EM_NEGOCIACAO",
+            "CONTRATADO",
+            "EM_ANDAMENTO",
+            "CONCLUIDO",
+            "CANCELADO"
+          ]
+        },
+        "prestadorContratadoId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "prestadorContratadoNome": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "propostaAceitaId": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "valorContratado": {
+          "type": "number"
+        },
+        "avaliado": {
+          "type": "boolean"
+        },
+        "historico": {
+          "type": "array"
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "atualizadoEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "clienteId",
+        "clienteNome",
+        "titulo",
+        "descricao",
+        "categoria",
+        "localidade",
+        "bairro",
+        "status",
+        "avaliado",
+        "historico",
+        "criadoEm",
+        "atualizadoEm"
+      ]
+    },
+    "ChamadoContato": {
+      "title": "ChamadoContato",
+      "description": "Contato telefônico liberado exclusivamente após contratação entre cliente e prestador.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "telefone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 25
+        },
+        "atualizadoEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "nome", "telefone", "atualizadoEm"]
+    },
+    "Proposta": {
+      "title": "Proposta",
+      "description": "Proposta enviada por um prestador para atender um chamado aberto ou em negociação.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 260
+        },
+        "chamadoId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "chamadoTitulo": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "clienteId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "prestadorId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "prestadorNome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "valor": {
+          "type": "number"
+        },
+        "descricao": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "prazo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDENTE", "ACEITA", "REJEITADA", "CANCELADA"]
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "atualizadoEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "chamadoId",
+        "chamadoTitulo",
+        "clienteId",
+        "prestadorId",
+        "prestadorNome",
+        "valor",
+        "descricao",
+        "prazo",
+        "status",
+        "criadoEm",
+        "atualizadoEm"
+      ]
+    },
+    "Avaliacao": {
+      "title": "Avaliacao",
+      "description": "Avaliação única por chamado concluído feita pelo cliente contratante ao prestador.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "chamadoId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "chamadoTitulo": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "clienteId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "clienteNome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "prestadorId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "nota": {
+          "type": "number"
+        },
+        "comentario": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "chamadoId",
+        "chamadoTitulo",
+        "clienteId",
+        "clienteNome",
+        "prestadorId",
+        "nota",
+        "comentario",
+        "criadoEm"
+      ]
+    }
+  },
+  "firestore": {
+    "/usuarios/{userId}": {
+      "schema": { "$ref": "#/entities/UsuarioPrivado" },
+      "description": "Perfis privados com PII (email, telefone, dataNascimento) restritos ao proprietário."
+    },
+    "/usuarios_publicos/{userId}": {
+      "schema": { "$ref": "#/entities/UsuarioPublico" },
+      "description": "Perfis públicos de usuários e prestadores sem dados sensíveis."
+    },
+    "/chamados/{chamadoId}": {
+      "schema": { "$ref": "#/entities/Chamado" },
+      "description": "Chamados de manutenção e reparo publicados pelos clientes."
+    },
+    "/chamados/{chamadoId}/contatos/{contatoId}": {
+      "schema": { "$ref": "#/entities/ChamadoContato" },
+      "description": "Contatos telefônicos compartilhados apenas entre cliente e prestador contratado."
+    },
+    "/propostas/{propostaId}": {
+      "schema": { "$ref": "#/entities/Proposta" },
+      "description": "Propostas enviadas por prestadores com ID determinístico chamadoId__prestadorId."
+    },
+    "/avaliacoes/{avaliacaoId}": {
+      "schema": { "$ref": "#/entities/Avaliacao" },
+      "description": "Avaliações únicas por chamado concluído com ID igual ao chamadoId."
+    }
+  }
+}

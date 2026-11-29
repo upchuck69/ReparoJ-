@@ -1,0 +1,550 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Safety Net Global: bloqueia tudo que não estiver explicitamente autorizado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVAS GLOBAIS ====================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategoria(cat) {
+      return cat in [
+        'Elétrica',
+        'Hidráulica',
+        'Pintura',
+        'Construção e reformas',
+        'Marcenaria',
+        'Informática',
+        'Eletrodomésticos',
+        'Outros serviços'
+      ];
+    }
+
+    function isValidCategoriasList(list) {
+      return list is list &&
+        list.size() <= 8 &&
+        list.hasOnly([
+          'Elétrica',
+          'Hidráulica',
+          'Pintura',
+          'Construção e reformas',
+          'Marcenaria',
+          'Informática',
+          'Eletrodomésticos',
+          'Outros serviços'
+        ]);
+    }
+
+    function isUserPrestador(uid) {
+      return exists(/databases/$(database)/documents/usuarios_publicos/$(uid)) &&
+        get(/databases/$(database)/documents/usuarios_publicos/$(uid)).data.tipo == 'PRESTADOR';
+    }
+
+    function isUserCliente(uid) {
+      return exists(/databases/$(database)/documents/usuarios_publicos/$(uid)) &&
+        get(/databases/$(database)/documents/usuarios_publicos/$(uid)).data.tipo == 'CLIENTE';
+    }
+
+    // ==================== VALIDADORES DE ENTIDADES ====================
+
+    function isValidUsuarioPrivado(data, userId) {
+      return data.keys().hasAll([
+          'id', 'nome', 'email', 'telefone', 'dataNascimento', 'tipo',
+          'descricao', 'categorias', 'fotoUrl',
+          'mediaAvaliacoes', 'totalAvaliacoes', 'totalConcluidos',
+          'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'nome', 'email', 'telefone', 'dataNascimento', 'tipo',
+          'descricao', 'categorias', 'fotoUrl',
+          'mediaAvaliacoes', 'totalAvaliacoes', 'totalConcluidos',
+          'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.id == userId &&
+        isShortId(data.id) &&
+        data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 100 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 150 &&
+        data.telefone is string && data.telefone.size() >= 8 && data.telefone.size() <= 25 &&
+        data.dataNascimento is string && data.dataNascimento.size() == 10 &&
+        data.dataNascimento.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.tipo in ['CLIENTE', 'PRESTADOR'] &&
+        data.descricao is string && data.descricao.size() <= 1000 &&
+        isValidCategoriasList(data.categorias) &&
+        data.fotoUrl is string && data.fotoUrl.size() <= 500 &&
+        data.mediaAvaliacoes is number && data.mediaAvaliacoes >= 0 && data.mediaAvaliacoes <= 5 &&
+        data.totalAvaliacoes is int && data.totalAvaliacoes >= 0 &&
+        data.totalConcluidos is int && data.totalConcluidos >= 0 &&
+        data.criadoEm is timestamp &&
+        data.atualizadoEm is timestamp;
+    }
+
+    function isValidUsuarioPublico(data, userId) {
+      return data.keys().hasAll([
+          'id', 'nome', 'tipo', 'descricao', 'categorias', 'fotoUrl',
+          'mediaAvaliacoes', 'totalAvaliacoes', 'totalConcluidos',
+          'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'nome', 'tipo', 'descricao', 'categorias', 'fotoUrl',
+          'mediaAvaliacoes', 'totalAvaliacoes', 'totalConcluidos',
+          'ultimoChamadoConcluidoId', 'ultimoChamadoAvaliadoId',
+          'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.id == userId &&
+        isShortId(data.id) &&
+        data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 100 &&
+        data.tipo in ['CLIENTE', 'PRESTADOR'] &&
+        data.descricao is string && data.descricao.size() <= 1000 &&
+        isValidCategoriasList(data.categorias) &&
+        data.fotoUrl is string && data.fotoUrl.size() <= 500 &&
+        data.mediaAvaliacoes is number && data.mediaAvaliacoes >= 0 && data.mediaAvaliacoes <= 5 &&
+        data.totalAvaliacoes is int && data.totalAvaliacoes >= 0 &&
+        data.totalConcluidos is int && data.totalConcluidos >= 0 &&
+        (!('ultimoChamadoConcluidoId' in data) || isShortId(data.ultimoChamadoConcluidoId)) &&
+        (!('ultimoChamadoAvaliadoId' in data) || isShortId(data.ultimoChamadoAvaliadoId)) &&
+        data.criadoEm is timestamp &&
+        data.atualizadoEm is timestamp;
+    }
+
+    function isValidChamado(data, chamadoId) {
+      return data.keys().hasAll([
+          'id', 'clienteId', 'clienteNome', 'titulo', 'descricao', 'categoria',
+          'localidade', 'bairro', 'status', 'avaliado', 'historico',
+          'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'clienteId', 'clienteNome', 'titulo', 'descricao', 'categoria',
+          'localidade', 'bairro', 'valorEstimado', 'status',
+          'prestadorContratadoId', 'prestadorContratadoNome',
+          'propostaAceitaId', 'valorContratado', 'avaliado', 'historico',
+          'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.id == chamadoId &&
+        isShortId(data.id) &&
+        isShortId(data.clienteId) &&
+        data.clienteNome is string && data.clienteNome.size() >= 2 && data.clienteNome.size() <= 100 &&
+        data.titulo is string && data.titulo.size() >= 5 && data.titulo.size() <= 120 &&
+        data.descricao is string && data.descricao.size() >= 15 && data.descricao.size() <= 2000 &&
+        isValidCategoria(data.categoria) &&
+        data.localidade is string && data.localidade.size() >= 2 && data.localidade.size() <= 100 &&
+        data.bairro is string && data.bairro.size() >= 2 && data.bairro.size() <= 100 &&
+        (!('valorEstimado' in data) || data.valorEstimado == null || (data.valorEstimado is number && data.valorEstimado >= 0 && data.valorEstimado <= 1000000)) &&
+        data.status in ['ABERTO', 'EM_NEGOCIACAO', 'CONTRATADO', 'EM_ANDAMENTO', 'CONCLUIDO', 'CANCELADO'] &&
+        (!('prestadorContratadoId' in data) || data.prestadorContratadoId == null || isShortId(data.prestadorContratadoId)) &&
+        (!('prestadorContratadoNome' in data) || data.prestadorContratadoNome == null || (data.prestadorContratadoNome is string && data.prestadorContratadoNome.size() <= 100)) &&
+        (!('propostaAceitaId' in data) || data.propostaAceitaId == null || isValidId(data.propostaAceitaId)) &&
+        (!('valorContratado' in data) || data.valorContratado == null || (data.valorContratado is number && data.valorContratado > 0 && data.valorContratado <= 1000000)) &&
+        data.avaliado is bool &&
+        data.historico is list && data.historico.size() >= 1 && data.historico.size() <= 15 &&
+        data.historico[0] is map &&
+        data.criadoEm is timestamp &&
+        data.atualizadoEm is timestamp;
+    }
+
+    function isValidChamadoContato(data, contatoId) {
+      return data.keys().hasAll(['id', 'userId', 'nome', 'telefone', 'atualizadoEm']) &&
+        data.keys().hasOnly(['id', 'userId', 'nome', 'telefone', 'atualizadoEm']) &&
+        data.id == contatoId &&
+        isShortId(data.id) &&
+        isShortId(data.userId) &&
+        data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 100 &&
+        data.telefone is string && data.telefone.size() >= 8 && data.telefone.size() <= 25 &&
+        data.atualizadoEm is timestamp;
+    }
+
+    function isValidProposta(data, propostaId) {
+      return data.keys().hasAll([
+          'id', 'chamadoId', 'chamadoTitulo', 'clienteId',
+          'prestadorId', 'prestadorNome', 'valor', 'descricao',
+          'prazo', 'status', 'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'chamadoId', 'chamadoTitulo', 'clienteId',
+          'prestadorId', 'prestadorNome', 'valor', 'descricao',
+          'prazo', 'status', 'criadoEm', 'atualizadoEm'
+        ]) &&
+        data.id == propostaId &&
+        isValidId(data.id) &&
+        isShortId(data.chamadoId) &&
+        data.chamadoTitulo is string && data.chamadoTitulo.size() >= 5 && data.chamadoTitulo.size() <= 120 &&
+        isShortId(data.clienteId) &&
+        isShortId(data.prestadorId) &&
+        data.prestadorNome is string && data.prestadorNome.size() >= 2 && data.prestadorNome.size() <= 100 &&
+        data.valor is number && data.valor > 0 && data.valor <= 1000000 &&
+        data.descricao is string && data.descricao.size() >= 10 && data.descricao.size() <= 1500 &&
+        data.prazo is string && data.prazo.size() >= 2 && data.prazo.size() <= 80 &&
+        data.status in ['PENDENTE', 'ACEITA', 'REJEITADA', 'CANCELADA'] &&
+        data.criadoEm is timestamp &&
+        data.atualizadoEm is timestamp;
+    }
+
+    function isValidAvaliacao(data, avaliacaoId) {
+      return data.keys().hasAll([
+          'id', 'chamadoId', 'chamadoTitulo', 'clienteId',
+          'clienteNome', 'prestadorId', 'nota', 'comentario', 'criadoEm'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'chamadoId', 'chamadoTitulo', 'clienteId',
+          'clienteNome', 'prestadorId', 'nota', 'comentario', 'criadoEm'
+        ]) &&
+        data.id == avaliacaoId &&
+        data.chamadoId == avaliacaoId &&
+        isShortId(data.id) &&
+        data.chamadoTitulo is string && data.chamadoTitulo.size() >= 5 && data.chamadoTitulo.size() <= 120 &&
+        isShortId(data.clienteId) &&
+        data.clienteNome is string && data.clienteNome.size() >= 2 && data.clienteNome.size() <= 100 &&
+        isShortId(data.prestadorId) &&
+        data.nota is int && data.nota >= 1 && data.nota <= 5 &&
+        data.comentario is string && data.comentario.size() <= 800 &&
+        data.criadoEm is timestamp;
+    }
+
+    // ==================== REGRAS POR COLEÇÃO ====================
+
+    // 1. USUARIOS (PII estritamente isolada ao proprietário)
+    match /usuarios/{userId} {
+      allow get: if isShortId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isShortId(userId) &&
+        isOwner(userId) &&
+        isValidUsuarioPrivado(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().mediaAvaliacoes == 0 &&
+        incoming().totalAvaliacoes == 0 &&
+        incoming().totalConcluidos == 0 &&
+        incoming().criadoEm == request.time &&
+        incoming().atualizadoEm == request.time;
+
+      allow update: if isShortId(userId) &&
+        isOwner(userId) &&
+        isValidUsuarioPrivado(incoming(), userId) &&
+        incoming().id == existing().id &&
+        incoming().email == existing().email &&
+        incoming().tipo == existing().tipo &&
+        incoming().dataNascimento == existing().dataNascimento &&
+        incoming().criadoEm == existing().criadoEm &&
+        incoming().atualizadoEm == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nome', 'telefone', 'descricao', 'categorias', 'fotoUrl', 'atualizadoEm'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 2. USUARIOS PUBLICOS (Sem PII)
+    match /usuarios_publicos/{userId} {
+      allow get: if isShortId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.tipo == 'PRESTADOR';
+
+      allow create: if isShortId(userId) &&
+        isOwner(userId) &&
+        isValidUsuarioPublico(incoming(), userId) &&
+        incoming().mediaAvaliacoes == 0 &&
+        incoming().totalAvaliacoes == 0 &&
+        incoming().totalConcluidos == 0 &&
+        incoming().criadoEm == request.time &&
+        incoming().atualizadoEm == request.time;
+
+      allow update: if isShortId(userId) &&
+        isSignedIn() &&
+        isValidUsuarioPublico(incoming(), userId) &&
+        incoming().id == existing().id &&
+        incoming().tipo == existing().tipo &&
+        incoming().criadoEm == existing().criadoEm &&
+        incoming().atualizadoEm == request.time && (
+          // Ação 1: Proprietário atualiza seus próprios dados públicos autorizados
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nome', 'descricao', 'categorias', 'fotoUrl', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 2: Cliente contratante incrementa totalConcluidos atomicamente ao concluir chamado
+          (
+            isVerified() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalConcluidos', 'ultimoChamadoConcluidoId', 'atualizadoEm'
+            ]) &&
+            'ultimoChamadoConcluidoId' in incoming() &&
+            incoming().totalConcluidos == existing().totalConcluidos + 1 &&
+            get(/databases/$(database)/documents/chamados/$(incoming().ultimoChamadoConcluidoId)).data.clienteId == request.auth.uid &&
+            get(/databases/$(database)/documents/chamados/$(incoming().ultimoChamadoConcluidoId)).data.prestadorContratadoId == userId &&
+            get(/databases/$(database)/documents/chamados/$(incoming().ultimoChamadoConcluidoId)).data.status == 'EM_ANDAMENTO' &&
+            getAfter(/databases/$(database)/documents/chamados/$(incoming().ultimoChamadoConcluidoId)).data.status == 'CONCLUIDO'
+          ) ||
+          // Ação 3: Cliente contratante atualiza média e contagem de avaliações atomicamente ao avaliar
+          (
+            isVerified() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mediaAvaliacoes', 'totalAvaliacoes', 'ultimoChamadoAvaliadoId', 'atualizadoEm'
+            ]) &&
+            'ultimoChamadoAvaliadoId' in incoming() &&
+            incoming().totalAvaliacoes == existing().totalAvaliacoes + 1 &&
+            !exists(/databases/$(database)/documents/avaliacoes/$(incoming().ultimoChamadoAvaliadoId)) &&
+            existsAfter(/databases/$(database)/documents/avaliacoes/$(incoming().ultimoChamadoAvaliadoId)) &&
+            getAfter(/databases/$(database)/documents/avaliacoes/$(incoming().ultimoChamadoAvaliadoId)).data.prestadorId == userId &&
+            getAfter(/databases/$(database)/documents/avaliacoes/$(incoming().ultimoChamadoAvaliadoId)).data.clienteId == request.auth.uid
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 3. CHAMADOS
+    match /chamados/{chamadoId} {
+      allow get: if isShortId(chamadoId) && isSignedIn() && (
+        existing().clienteId == request.auth.uid ||
+        existing().prestadorContratadoId == request.auth.uid ||
+        existing().status in ['ABERTO', 'EM_NEGOCIACAO']
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.clienteId == request.auth.uid ||
+        resource.data.prestadorContratadoId == request.auth.uid ||
+        resource.data.status in ['ABERTO', 'EM_NEGOCIACAO']
+      );
+
+      allow create: if isShortId(chamadoId) &&
+        isVerified() &&
+        isValidChamado(incoming(), chamadoId) &&
+        incoming().clienteId == request.auth.uid &&
+        incoming().status == 'ABERTO' &&
+        incoming().avaliado == false &&
+        (!('prestadorContratadoId' in incoming()) || incoming().prestadorContratadoId == null) &&
+        (!('propostaAceitaId' in incoming()) || incoming().propostaAceitaId == null) &&
+        (!('valorContratado' in incoming()) || incoming().valorContratado == null) &&
+        incoming().criadoEm == request.time &&
+        incoming().atualizadoEm == request.time &&
+        isUserCliente(request.auth.uid);
+
+      allow update: if isShortId(chamadoId) &&
+        isVerified() &&
+        isValidChamado(incoming(), chamadoId) &&
+        incoming().id == existing().id &&
+        incoming().clienteId == existing().clienteId &&
+        incoming().criadoEm == existing().criadoEm &&
+        incoming().atualizadoEm == request.time &&
+        existing().status != 'CANCELADO' && (
+          // Ação 1: Cliente edita detalhes enquanto sem contratação
+          (
+            existing().clienteId == request.auth.uid &&
+            existing().status in ['ABERTO', 'EM_NEGOCIACAO'] &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'titulo', 'descricao', 'categoria', 'localidade', 'bairro', 'valorEstimado', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 2: Cliente cancela chamado antes da contratação
+          (
+            existing().clienteId == request.auth.uid &&
+            existing().status in ['ABERTO', 'EM_NEGOCIACAO'] &&
+            incoming().status == 'CANCELADO' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'historico', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 3: Prestador move de ABERTO -> EM_NEGOCIACAO atomicamente ao enviar proposta
+          (
+            existing().clienteId != request.auth.uid &&
+            existing().status == 'ABERTO' &&
+            incoming().status == 'EM_NEGOCIACAO' &&
+            isUserPrestador(request.auth.uid) &&
+            existsAfter(/databases/$(database)/documents/propostas/$(chamadoId + '__' + request.auth.uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'historico', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 4: Cliente contrata um prestador atomicamente com aceitação da proposta
+          (
+            existing().clienteId == request.auth.uid &&
+            existing().status in ['ABERTO', 'EM_NEGOCIACAO'] &&
+            incoming().status == 'CONTRATADO' &&
+            'prestadorContratadoId' in incoming() && incoming().prestadorContratadoId is string &&
+            'propostaAceitaId' in incoming() && incoming().propostaAceitaId is string &&
+            'valorContratado' in incoming() && incoming().valorContratado is number &&
+            getAfter(/databases/$(database)/documents/propostas/$(incoming().propostaAceitaId)).data.status == 'ACEITA' &&
+            getAfter(/databases/$(database)/documents/propostas/$(incoming().propostaAceitaId)).data.chamadoId == chamadoId &&
+            getAfter(/databases/$(database)/documents/propostas/$(incoming().propostaAceitaId)).data.prestadorId == incoming().prestadorContratadoId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'prestadorContratadoId', 'prestadorContratadoNome',
+              'propostaAceitaId', 'valorContratado', 'historico', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 5: Prestador contratado inicia o serviço (CONTRATADO -> EM_ANDAMENTO)
+          (
+            existing().prestadorContratadoId == request.auth.uid &&
+            existing().status == 'CONTRATADO' &&
+            incoming().status == 'EM_ANDAMENTO' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'historico', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 6: Cliente confirma conclusão do serviço (EM_ANDAMENTO -> CONCLUIDO)
+          (
+            existing().clienteId == request.auth.uid &&
+            existing().status == 'EM_ANDAMENTO' &&
+            incoming().status == 'CONCLUIDO' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'historico', 'atualizadoEm'
+            ])
+          ) ||
+          // Ação 7: Cliente marca chamado concluído como avaliado atomicamente com criação da avaliação
+          (
+            existing().clienteId == request.auth.uid &&
+            existing().status == 'CONCLUIDO' &&
+            existing().avaliado == false &&
+            incoming().avaliado == true &&
+            existsAfter(/databases/$(database)/documents/avaliacoes/$(chamadoId)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'avaliado', 'atualizadoEm'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      // 3b. CONTATOS DO CHAMADO (Master Gate: somente cliente ou prestador contratado)
+      match /contatos/{contatoId} {
+        allow get: if isShortId(chamadoId) && isShortId(contatoId) && isSignedIn() && (
+          get(/databases/$(database)/documents/chamados/$(chamadoId)).data.clienteId == request.auth.uid ||
+          get(/databases/$(database)/documents/chamados/$(chamadoId)).data.prestadorContratadoId == request.auth.uid
+        );
+
+        allow list: if isShortId(chamadoId) && isSignedIn() && (
+          get(/databases/$(database)/documents/chamados/$(chamadoId)).data.clienteId == request.auth.uid ||
+          get(/databases/$(database)/documents/chamados/$(chamadoId)).data.prestadorContratadoId == request.auth.uid
+        );
+
+        allow create, update: if isShortId(chamadoId) &&
+          isShortId(contatoId) &&
+          isVerified() &&
+          isValidChamadoContato(incoming(), contatoId) &&
+          incoming().atualizadoEm == request.time && (
+            (
+              get(/databases/$(database)/documents/chamados/$(chamadoId)).data.clienteId == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/chamados/$(chamadoId)).data.status in ['CONTRATADO', 'EM_ANDAMENTO', 'CONCLUIDO']
+            ) ||
+            (
+              get(/databases/$(database)/documents/chamados/$(chamadoId)).data.prestadorContratadoId == request.auth.uid &&
+              incoming().userId == request.auth.uid &&
+              get(/databases/$(database)/documents/chamados/$(chamadoId)).data.status in ['CONTRATADO', 'EM_ANDAMENTO', 'CONCLUIDO']
+            )
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // 4. PROPOSTAS (ID determinístico chamadoId__prestadorId garante unicidade)
+    match /propostas/{propostaId} {
+      allow get: if isValidId(propostaId) && isSignedIn() && (
+        existing().prestadorId == request.auth.uid ||
+        existing().clienteId == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.prestadorId == request.auth.uid ||
+        resource.data.clienteId == request.auth.uid
+      );
+
+      allow create: if isValidId(propostaId) &&
+        isVerified() &&
+        isValidProposta(incoming(), propostaId) &&
+        propostaId == incoming().chamadoId + '__' + request.auth.uid &&
+        incoming().prestadorId == request.auth.uid &&
+        incoming().clienteId != request.auth.uid &&
+        incoming().status == 'PENDENTE' &&
+        incoming().criadoEm == request.time &&
+        incoming().atualizadoEm == request.time &&
+        isUserPrestador(request.auth.uid) &&
+        exists(/databases/$(database)/documents/chamados/$(incoming().chamadoId)) &&
+        get(/databases/$(database)/documents/chamados/$(incoming().chamadoId)).data.clienteId == incoming().clienteId &&
+        get(/databases/$(database)/documents/chamados/$(incoming().chamadoId)).data.status in ['ABERTO', 'EM_NEGOCIACAO'];
+
+      allow update: if isValidId(propostaId) &&
+        isVerified() &&
+        isValidProposta(incoming(), propostaId) &&
+        incoming().id == existing().id &&
+        incoming().chamadoId == existing().chamadoId &&
+        incoming().clienteId == existing().clienteId &&
+        incoming().prestadorId == existing().prestadorId &&
+        incoming().criadoEm == existing().criadoEm &&
+        incoming().atualizadoEm == request.time &&
+        existing().status == 'PENDENTE' && (
+          // Ação 1: Cliente dono do chamado aceita a proposta atomicamente com contratação
+          (
+            existing().clienteId == request.auth.uid &&
+            incoming().status == 'ACEITA' &&
+            getAfter(/databases/$(database)/documents/chamados/$(existing().chamadoId)).data.status == 'CONTRATADO' &&
+            getAfter(/databases/$(database)/documents/chamados/$(existing().chamadoId)).data.propostaAceitaId == propostaId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+          ) ||
+          // Ação 2: Cliente dono do chamado rejeita a proposta
+          (
+            existing().clienteId == request.auth.uid &&
+            incoming().status == 'REJEITADA' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+          ) ||
+          // Ação 3: Prestador retira/cancela sua própria proposta pendente
+          (
+            existing().prestadorId == request.auth.uid &&
+            incoming().status == 'CANCELADA' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'atualizadoEm'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 5. AVALIACOES (ID igual a chamadoId garante avaliação única por chamado)
+    match /avaliacoes/{avaliacaoId} {
+      allow get: if isShortId(avaliacaoId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.nota >= 1 && resource.data.nota <= 5;
+
+      allow create: if isShortId(avaliacaoId) &&
+        isVerified() &&
+        isValidAvaliacao(incoming(), avaliacaoId) &&
+        incoming().clienteId == request.auth.uid &&
+        incoming().criadoEm == request.time &&
+        !exists(/databases/$(database)/documents/avaliacoes/$(avaliacaoId)) &&
+        exists(/databases/$(database)/documents/chamados/$(avaliacaoId)) &&
+        get(/databases/$(database)/documents/chamados/$(avaliacaoId)).data.clienteId == request.auth.uid &&
+        get(/databases/$(database)/documents/chamados/$(avaliacaoId)).data.status == 'CONCLUIDO' &&
+        get(/databases/$(database)/documents/chamados/$(avaliacaoId)).data.prestadorContratadoId == incoming().prestadorId &&
+        get(/databases/$(database)/documents/chamados/$(avaliacaoId)).data.avaliado == false;
+
+      allow update, delete: if false;
+    }
+  }
+}

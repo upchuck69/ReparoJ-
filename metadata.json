@@ -1,0 +1,6 @@
+{
+  "name": "ReparoJá",
+  "description": "Plataforma web de serviços de reparo e manutenção conectando clientes e profissionais em Sorocaba, São Paulo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
