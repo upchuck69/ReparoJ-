@@ -1,10 +1,8 @@
-import { auth } from '../lib/firebase';
+import { supabase } from '../lib/supabase';
 
 async function getBearerHeader(): Promise<Record<string, string>> {
-  const user = auth.currentUser;
-  if (!user) return {};
-  const token = await user.getIdToken();
-  return { Authorization: `Bearer ${token}` };
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
 }
 
 async function postJson<TResponse>(
