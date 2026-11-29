@@ -111,3 +111,46 @@ begin
   end if;
  end loop;
 end $$;
+
+
+-- Restringe a criação de chamados a contas de cliente.
+create or replace function public.validate_new_service_request()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_profile public.profiles_private;
+begin
+ if new.cliente_id <> auth.uid() then raise exception 'Cliente inválido.' using errcode='42501'; end if;
+ select * into v_profile from public.profiles_private where id=new.cliente_id;
+ if not found or v_profile.tipo <> 'CLIENTE' then raise exception 'Somente contas CLIENTE podem publicar chamados.' using errcode='42501'; end if;
+ return new;
+end $$;
+drop trigger if exists validate_new_service_request on public.service_requests;
+create trigger validate_new_service_request before insert on public.service_requests for each row execute function public.validate_new_service_request();
+
+-- Permite que o titular atualize apenas o próprio contato compartilhado no chamado.
+drop policy if exists "user updates own shared contact" on public.request_contacts;
+create policy "user updates own shared contact" on public.request_contacts for update to authenticated
+using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+
+-- A contratação compartilha os dados de contato do cliente com o prestador escolhido.
+create or replace function public.accept_proposal(p_proposal_id uuid)
+returns public.service_requests language plpgsql security definer set search_path = '' as $$
+declare v_user uuid:=auth.uid(); v_proposal public.proposals; v_request public.service_requests; v_phone text; v_name text;
+begin
+ if v_user is null then raise exception 'Sessão obrigatória.' using errcode='42501'; end if;
+ select * into v_proposal from public.proposals where id=p_proposal_id for update;
+ if not found then raise exception 'Proposta não encontrada.'; end if;
+ if v_proposal.cliente_id<>v_user then raise exception 'Somente o cliente pode aceitar.' using errcode='42501'; end if;
+ if v_proposal.status<>'PENDENTE' then raise exception 'Proposta não está pendente.'; end if;
+ select * into v_request from public.service_requests where id=v_proposal.chamado_id for update;
+ if not found or v_request.status not in ('ABERTO','EM_NEGOCIACAO') then raise exception 'Chamado não está disponível para contratação.'; end if;
+ update public.service_requests set status='CONTRATADO',prestador_contratado_id=v_proposal.prestador_id,prestador_contratado_nome=v_proposal.prestador_nome,proposta_aceita_id=v_proposal.id,valor_contratado=v_proposal.valor,
+ historico=historico||jsonb_build_array(jsonb_build_object('status','CONTRATADO','alteradoPor',v_user,'alteradoPorNome',v_request.cliente_nome,'observacao','Proposta aceita.','em',now()))
+ where id=v_request.id returning * into v_request;
+ update public.proposals set status=case when id=v_proposal.id then 'ACEITA' else 'REJEITADA' end where chamado_id=v_request.id and status='PENDENTE';
+ select nome,telefone into v_name,v_phone from public.profiles_private where id=v_user;
+ insert into public.request_contacts(chamado_id,user_id,nome,telefone) values(v_request.id,v_user,v_name,v_phone)
+ on conflict(chamado_id,user_id) do update set nome=excluded.nome,telefone=excluded.telefone;
+ return v_request;
+end $$;
+revoke all on function public.accept_proposal(uuid) from public,anon;
+grant execute on function public.accept_proposal(uuid) to authenticated;
