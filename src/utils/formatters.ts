@@ -12,7 +12,7 @@ export function formatarMoeda(valor: number | null | undefined): string {
 }
 
 export function formatarDataBR(
-  valor: AppAppTimestamp | null | undefined
+  valor: AppTimestamp | null | undefined
 ): string {
   if (!valor) return '—';
   let data: Date;
@@ -32,7 +32,7 @@ export function formatarDataBR(
 }
 
 export function formatarDataHoraBR(
-  valor: AppAppTimestamp | null | undefined
+  valor: AppTimestamp | null | undefined
 ): string {
   if (!valor) return '—';
   let data: Date;
@@ -40,8 +40,6 @@ export function formatarDataHoraBR(
     data = new Date(valor);
   } else if (valor instanceof Date) {
     data = valor;
-  } else if (typeof (valor as Timestamp).toDate === 'function') {
-    data = (valor as Timestamp).toDate();
   } else {
     return '—';
   }
