@@ -4,34 +4,52 @@ Projeto vinculado: `zdzgeehfdtqtcopbrthg`
 
 ## 1. Banco de dados
 
-O esquema inicial já foi executado no SQL Editor. Para a nova política de cadastro, execute agora, uma única vez:
+As migrations anteriores já foram aplicadas:
+- `20261129230000_initial_schema.sql`
+- `20261129233000_secure_workflows.sql`
+- `20261129234500_auth_profiles.sql`
+- `20261129240000_validate_new_accounts.sql`
 
-`migrations/20261129240000_validate_new_accounts.sql`
+**Etapa pendente:** execute uma única vez no SQL Editor o conteúdo de:
+`migrations/20261129241000_supabase_app_workflows.sql`
 
-Essa migration substitui o trigger de criação de perfil para exigir nome, telefone, data de nascimento válida, idade mínima de 18 anos e tipo de conta. Não cria perfis com data fictícia.
+Ela cria o fluxo de perfil para Google OAuth, RPCs para editar chamados e responder propostas, atualizações de contato, proteção para contas CLIENTE e publicação Realtime das tabelas.
 
 ## 2. Autenticação
 
 Em **Authentication → URL Configuration**:
-- Site URL: endereço público do ReparoJá (durante desenvolvimento, `http://localhost:5173`).
-- Redirect URLs: adicionar `http://localhost:5173/**` e o domínio de produção.
+- Site URL: `http://localhost:3000` para desenvolvimento com o servidor Express.
+- Redirect URLs: `http://localhost:3000/**` e o domínio de produção.
 
-Em **Authentication → Providers**, habilitar Email. Para Google OAuth, configurar Client ID e Client Secret do Google Cloud e cadastrar a URL de callback mostrada pelo Supabase.
+Em **Authentication → Providers**:
+- Habilite Email.
+- Para Google, habilite o provider e configure Client ID e Client Secret do Google Cloud. Cadastre no Google a callback URL exibida pelo Supabase.
 
-## 3. Chaves do projeto
+O cadastro por e-mail pode exigir confirmação antes do primeiro login. O Google OAuth permite completar telefone, nascimento e tipo de conta na tela de perfil.
 
-Em **Project Settings → API Keys**, copiar a chave pública **publishable** (ou a legacy `anon`) para `VITE_SUPABASE_ANON_KEY` no ambiente do frontend. A URL já está preenchida no `.env.example`.
+## 3. Chaves e ambiente
 
-A chave publishable/anon é apropriada para uso no navegador com RLS. Nunca colocar chaves `secret`, `service_role`, senha do banco ou tokens privados em variáveis `VITE_`, no código-fonte ou no chat.
+Em **Project Settings → API Keys**, copie a chave pública **publishable** (ou legacy `anon`). Preencha os dois pares no arquivo local:
+- `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para o navegador.
+- `SUPABASE_URL` e `SUPABASE_ANON_KEY` para o servidor Express.
 
-## 4. Ambiente local
+Os valores da URL e chave pública são os mesmos. A chave publishable/anon é apropriada com RLS. Nunca coloque chaves `secret`, `service_role`, senha do banco ou tokens privados em variáveis `VITE_` ou no GitHub.
 
-Copiar `.env.example` para `.env.local`, preencher `VITE_SUPABASE_ANON_KEY` e instalar dependências com `bun install` (isso atualiza `bun.lock`). Depois executar `bun run dev`.
+## 4. Executar localmente
 
-## 5. Estratégia de dados escolhida
+1. Copie `.env.example` para `.env.local`.
+2. Preencha os quatro valores acima.
+3. Execute `bun install` (ou `npm install`) para atualizar o lockfile.
+4. Execute `bun run dev` (ou `npm run dev`).
+5. Abra `http://localhost:3000`.
 
-O projeto começará com **novas contas e novos dados no Supabase**. Não será feita importação do Firebase. Contas, chamados, propostas e avaliações antigas não aparecerão no novo ambiente.
+## 5. Dados e migração
 
-## 6. Estado da migração
+A decisão é começar com **novas contas e novos dados no Supabase**, sem importar dados antigos do Firebase. Dados antigos permanecem no Firebase e não aparecem no novo ambiente.
 
-O esquema SQL, políticas RLS, funções transacionais, trigger de perfil e cliente Supabase estão na branch de migração. A aplicação ainda não foi totalmente convertida: AuthContext e serviços de dados precisam ser migrados e testados antes de usar o app com novos cadastros. Não desligar/remover o Firebase até a troca do frontend estar concluída.
+## 6. Limitações que ainda exigem configuração/teste
+
+- Google OAuth depende de configurar o provider no painel Supabase e no Google Cloud.
+- Confirmação de e-mail e recuperação de senha dependem das URLs e do SMTP configurados no Supabase.
+- Upload de avatar ainda não foi conectado à interface; o perfil aceita URL de foto.
+- Não considerar produção pronta até passar no build e nos testes ponta a ponta de cadastro, login, chamados, propostas, contratação, andamento, conclusão e avaliação.
