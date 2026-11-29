@@ -1,42 +1,40 @@
 # Migração Firebase → Supabase — ReparoJá
 
-## Estado deste branch
+## Decisão de dados
 
-Este branch inicia a migração com configuração local, esquema relacional inicial e políticas RLS de partida. **Não é ainda uma migração funcional da aplicação nem está pronto para implantação em produção.** O frontend e o servidor continuam dependentes do Firebase no branch principal.
+A implantação será iniciada com **novas contas e novos dados no Supabase**. Não será importado o conteúdo antigo do Firebase. Os dados antigos permanecerão no Firebase até que o projeto decida descartá-los; eles não estarão disponíveis na nova aplicação.
 
-## Mapeamento de dados
+## Estado atual
+
+- [x] Projeto Supabase associado ao ReparoJá.
+- [x] Esquema PostgreSQL inicial aplicado pelo usuário.
+- [x] Políticas RLS e funções transacionais criadas.
+- [x] Cliente `@supabase/supabase-js` adicionado ao branch.
+- [x] Trigger para criar perfil privado e público no cadastro.
+- [x] Migration adicional para validar os metadados e exigir idade mínima de 18 anos.
+- [ ] Executar a migration adicional `20261129240000_validate_new_accounts.sql` no SQL Editor.
+- [ ] Migrar AuthContext para Supabase Auth.
+- [ ] Migrar todos os métodos e assinaturas em tempo real de `firestoreService.ts`.
+- [ ] Ajustar servidor/API, autenticação, upload de avatar e variáveis de ambiente.
+- [ ] Atualizar lockfile, executar lint/build e testar cadastro, login, chamados, propostas, contratação, andamento, conclusão e avaliação.
+- [ ] Configurar OAuth Google e domínio de produção, se usados.
+
+## Mapeamento
 
 | Firebase/Firestore | Supabase/PostgreSQL |
 |---|---|
-| Firebase Authentication | Supabase Auth (auth.users) |
-| usuarios | profiles_private |
-| usuarios_publicos | profiles_public |
-| chamados | service_requests |
-| propostas | proposals |
-| avaliacoes | reviews |
-| chamados/{id}/contatos | request_contacts |
-| fotos de perfil | Storage bucket avatars |
+| Firebase Authentication | Supabase Auth (`auth.users`) |
+| `usuarios` | `profiles_private` |
+| `usuarios_publicos` | `profiles_public` |
+| `chamados` | `service_requests` |
+| `propostas` | `proposals` |
+| `avaliacoes` | `reviews` |
+| `chamados/{id}/contatos` | `request_contacts` |
+| Fotos de perfil | Storage bucket `avatars` |
 
-Os identificadores de usuários do Firebase são strings e os do Supabase Auth são UUIDs. A migração de contas exige estratégia de identidade: exportar usuários, criar/recuperar contas no Supabase e manter tabela de correspondência Firebase UID → Supabase UUID. Não converter IDs automaticamente nem descartar credenciais.
+## Segurança
 
-## Próximas etapas obrigatórias antes de implantação
-
-1. Implementar @supabase/supabase-js, cliente tipado e variáveis VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.
-2. Substituir AuthContext: cadastro, login, Google OAuth, confirmação de e-mail, recuperação de senha, logout e sessão persistente.
-3. Substituir integralmente firestoreService.ts por serviços PostgreSQL/Realtime. Converter timestamps, nomes de campos e IDs.
-4. Migrar validações de server.ts para validação no cliente e funções SQL/Edge Functions seguras. Não confiar em validação feita apenas no navegador.
-5. Criar RPCs transacionais para aceitar proposta, avançar status, concluir serviço e avaliar. As políticas RLS atuais são uma base inicial e precisam ser endurecidas para impedir alterações indevidas de status e dados de reputação.
-6. Criar testes automatizados para RLS e fluxos concorrentes.
-7. Exportar/importar dados com relatório de contagem e reconciliação. Preservar Firebase até conferir os registros migrados.
-8. Configurar OAuth Google, URLs de redirecionamento, e-mail e Storage no projeto Supabase.
-9. Executar build, testes e validação ponta a ponta antes de retirar Firebase.
-
-## Variáveis
-
-No frontend, somente estas variáveis públicas: VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.
-
-Nunca colocar service_role, secret de Edge Function ou credenciais privadas em VITE_*, no GitHub ou no navegador.
-
-## Importante sobre dados
-
-O SQL cria tabelas vazias. Ele não copia usuários, chamados, propostas, avaliações nem arquivos do Firestore. A migração dos dados precisa de exportação autenticada do Firebase Admin e importação controlada no Supabase, com correspondência de IDs e validação de integridade referencial. Não executar sobre produção antes de backup e teste em projeto separado.
+- O frontend usa apenas a chave publishable/anon com RLS.
+- Nunca expor `service_role`, `secret`, senha do banco ou tokens privados.
+- Operações de contratação, transição de status e avaliação devem usar as RPCs protegidas, não atualizações diretas no cliente.
+- A aplicação não deve ser considerada pronta para produção até todos os fluxos serem migrados e testados.
