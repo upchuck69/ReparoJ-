@@ -2,9 +2,7 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getApps, getApp, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import type { DecodedIdToken } from 'firebase-admin/auth';
+import { createClient } from '@supabase/supabase-js';
 
 const CATEGORIAS_VALIDAS = [
   'Elétrica',
@@ -47,36 +45,10 @@ const STATUS_CHAMADO = [
 
 type StatusChamado = (typeof STATUS_CHAMADO)[number];
 
-interface FirebaseConfigFile {
-  projectId: string;
-  firestoreDatabaseId?: string;
-}
-
-function loadProjectId(): string | null {
-  try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (!fs.existsSync(configPath)) return null;
-    const raw = fs.readFileSync(configPath, 'utf-8');
-    const parsed = JSON.parse(raw) as FirebaseConfigFile;
-    if (!parsed.projectId || parsed.projectId === 'remixed-project-id') {
-      return null;
-    }
-    return parsed.projectId;
-  } catch {
-    return null;
-  }
-}
-
-const projectId = loadProjectId();
-const adminApp = projectId
-  ? getApps().length
-    ? getApp()
-    : initializeApp({ projectId })
-  : null;
-
-interface AuthenticatedRequest extends Request {
-  authUser?: DecodedIdToken;
-}
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseAuth = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+interface AuthenticatedRequest extends Request { authUser?: { uid: string; email?: string; email_verified: boolean }; }
 
 function sanitizeText(input: unknown, maxLen: number): string {
   if (typeof input !== 'string') return '';
@@ -131,34 +103,15 @@ function isValidUrlOrEmpty(url: string): boolean {
   }
 }
 
-async function requireAuth(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  if (!adminApp) {
-    res.status(503).json({
-      erro: 'Configuração do Firebase no servidor indisponível.',
-    });
-    return;
-  }
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ erro: 'Token de autenticação ausente.' });
-    return;
-  }
-  const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) {
-    res.status(401).json({ erro: 'Token de autenticação inválido.' });
-    return;
-  }
-  try {
-    const decoded = await getAuth(adminApp).verifyIdToken(token);
-    req.authUser = decoded;
-    next();
-  } catch {
-    res.status(401).json({ erro: 'Sessão expirada ou token inválido. Faça login novamente.' });
-  }
+async function requireAuth(req: AuthenticatedRequest,res: Response,next: NextFunction): Promise<void> {
+  if (!supabaseAuth) { res.status(503).json({ erro: 'Configure SUPABASE_URL e SUPABASE_ANON_KEY no servidor.' }); return; }
+  const authHeader=req.headers.authorization;
+  if(!authHeader?.startsWith('Bearer ')){res.status(401).json({erro:'Token de autenticação ausente.'});return;}
+  const token=authHeader.slice(7).trim();
+  const {data,error}=await supabaseAuth.auth.getUser(token);
+  if(error||!data.user){res.status(401).json({erro:'Sessão expirada ou token inválido. Entre novamente.'});return;}
+  req.authUser={uid:data.user.id,email:data.user.email,email_verified:Boolean(data.user.email_confirmed_at)};
+  next();
 }
 
 async function startServer() {
@@ -178,7 +131,7 @@ async function startServer() {
       status: 'ok',
       servico: 'ReparoJá API',
       cidade: 'Sorocaba - SP',
-      firebaseConfigurado: Boolean(adminApp),
+      supabaseConfigurado: Boolean(supabaseAuth),
       timestamp: new Date().toISOString(),
     });
   });
