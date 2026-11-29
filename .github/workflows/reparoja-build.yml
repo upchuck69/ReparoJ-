@@ -2,7 +2,7 @@ name: Verificação do ReparoJá
 
 on:
   push:
-    branches: [migration/supabase-foundation]
+    branches: [main, migration/supabase-foundation]
   pull_request:
     branches: [main]
 
