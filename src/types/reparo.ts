@@ -1,4 +1,4 @@
-import type { Timestamp } from 'firebase/firestore';
+export type AppTimestamp = string | Date;
 
 export type TipoUsuario = 'CLIENTE' | 'PRESTADOR';
 
@@ -65,8 +65,8 @@ export interface UsuarioPrivado {
   mediaAvaliacoes: number;
   totalAvaliacoes: number;
   totalConcluidos: number;
-  criadoEm: Timestamp;
-  atualizadoEm: Timestamp;
+  criadoEm: AppTimestamp;
+  atualizadoEm: AppTimestamp;
 }
 
 export interface UsuarioPublico {
@@ -81,8 +81,8 @@ export interface UsuarioPublico {
   totalConcluidos: number;
   ultimoChamadoConcluidoId?: string;
   ultimoChamadoAvaliadoId?: string;
-  criadoEm: Timestamp;
-  atualizadoEm: Timestamp;
+  criadoEm: AppTimestamp;
+  atualizadoEm: AppTimestamp;
 }
 
 export interface Chamado {
@@ -102,8 +102,8 @@ export interface Chamado {
   valorContratado: number | null;
   avaliado: boolean;
   historico: HistoricoChamado[];
-  criadoEm: Timestamp;
-  atualizadoEm: Timestamp;
+  criadoEm: AppTimestamp;
+  atualizadoEm: AppTimestamp;
 }
 
 export interface ChamadoContato {
@@ -111,7 +111,7 @@ export interface ChamadoContato {
   userId: string;
   nome: string;
   telefone: string;
-  atualizadoEm: Timestamp;
+  atualizadoEm: AppTimestamp;
 }
 
 export interface Proposta {
@@ -125,8 +125,8 @@ export interface Proposta {
   descricao: string;
   prazo: string;
   status: StatusProposta;
-  criadoEm: Timestamp;
-  atualizadoEm: Timestamp;
+  criadoEm: AppTimestamp;
+  atualizadoEm: AppTimestamp;
 }
 
 export interface Avaliacao {
@@ -138,5 +138,5 @@ export interface Avaliacao {
   prestadorId: string;
   nota: number;
   comentario: string;
-  criadoEm: Timestamp;
+  criadoEm: AppTimestamp;
 }

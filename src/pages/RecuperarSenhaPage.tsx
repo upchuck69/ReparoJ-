@@ -43,8 +43,7 @@ export function RecuperarSenhaPage() {
             Recuperar senha
           </h1>
           <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-            Informe o e-mail cadastrado no ReparoJá. Enviaremos um link oficial do Firebase
-            Authentication para redefinição da sua senha.
+            Informe o e-mail cadastrado no ReparoJá. Enviaremos um link oficial do Supabase Auth para redefinição da sua senha.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
