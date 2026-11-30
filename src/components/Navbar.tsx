@@ -32,6 +32,9 @@ export function Navbar() {
           <NavLink to="/como-funciona" className={linkClass}>
             Como funciona
           </NavLink>
+          <NavLink to="/planos" className={linkClass}>
+            Planos
+          </NavLink>
           <NavLink to="/sobre" className={linkClass}>
             Sobre
           </NavLink>
@@ -91,6 +94,13 @@ export function Navbar() {
             className="block py-2 text-sm font-medium text-slate-700 hover:text-blue-700"
           >
             Como funciona
+          </Link>
+          <Link
+            to="/planos"
+            onClick={() => setMenuAberto(false)}
+            className="block py-2 text-sm font-medium text-slate-700 hover:text-blue-700"
+          >
+            Planos
           </Link>
           <Link
             to="/sobre"
