@@ -10,10 +10,12 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../lib/supabase';
 import { CATEGORIAS_SERVICO, type CategoriaServico } from '../types/reparo';
 
 const ICONE_CATEGORIA: Record<CategoriaServico, typeof Zap> = {
@@ -38,8 +40,30 @@ const DESCRICAO_CATEGORIA: Record<CategoriaServico, string> = {
   'Outros serviços': 'Serralheria, jardinagem técnica, montagem de móveis e gerais.',
 };
 
+type AnuncioPublico = { id: string; titulo: string; categoria: CategoriaServico; bairro: string; localidade: string; valor_estimado: number | null; created_at: string; };
+
 export function HomePage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, perfil } = useAuth();
+  const [anuncios, setAnuncios] = useState<AnuncioPublico[]>([]);
+  const [carregandoAnuncios, setCarregandoAnuncios] = useState(true);
+
+  useEffect(() => {
+    let ativo = true;
+    const carregar = async () => {
+      const { data, error } = await supabase.rpc('list_public_service_requests', { p_limit: 8 });
+      if (!ativo) return;
+      if (error) { console.error('Não foi possível carregar os chamados públicos:', error.message); setAnuncios([]); }
+      else { setAnuncios((data || []) as AnuncioPublico[]); }
+      setCarregandoAnuncios(false);
+    };
+    void carregar();
+    return () => { ativo = false; };
+  }, []);
+
+  const linkAnuncio = (id: string) => {
+    if (!firebaseUser) return '/cadastro?tipo=PRESTADOR';
+    return perfil?.tipo === 'PRESTADOR' ? `/chamados/${id}` : '/chamados';
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -122,6 +146,51 @@ export function HomePage() {
               </div>
             </div>
           </div>
+        </section>
+
+
+        {/* Chamados recentes publicados */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Oportunidades recentes</p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#0B1F3A] tracking-tight mt-1">Serviços que precisam de atendimento</h2>
+              <p className="text-sm text-slate-600 mt-2">Veja solicitações abertas em Sorocaba e região.</p>
+            </div>
+            <Link to={firebaseUser ? '/chamados' : '/cadastro?tipo=PRESTADOR'} className="text-sm font-semibold text-blue-700 hover:text-blue-800 whitespace-nowrap">
+              Ver oportunidades <ArrowRight className="inline w-4 h-4 ml-1" />
+            </Link>
+          </div>
+          {carregandoAnuncios ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((item) => <div key={item} className="h-40 rounded-xl bg-slate-200 animate-pulse" />)}
+            </div>
+          ) : anuncios.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {anuncios.map((anuncio) => (
+                <article key={anuncio.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col min-h-44 hover:border-blue-300 transition-colors">
+                  <span className="text-xs font-semibold text-blue-700">{anuncio.categoria}</span>
+                  <h3 className="text-base font-bold text-slate-900 mt-2 line-clamp-2">{anuncio.titulo}</h3>
+                  <p className="text-xs text-slate-500 mt-2">{anuncio.bairro} · {anuncio.localidade}</p>
+                  <div className="mt-auto pt-4 flex items-end justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] text-slate-500">Valor estimado</p>
+                      <p className="text-sm font-bold text-slate-900">
+                        {anuncio.valor_estimado == null ? 'A combinar' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(anuncio.valor_estimado)}
+                      </p>
+                    </div>
+                    <Link to={linkAnuncio(anuncio.id)} className="text-xs font-semibold text-blue-700 hover:text-blue-900 whitespace-nowrap">Ver chamado →</Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center">
+              <p className="font-semibold text-slate-800">Ainda não há chamados públicos disponíveis.</p>
+              <p className="text-sm text-slate-500 mt-1">Quando um cliente publicar um serviço, ele aparecerá aqui.</p>
+              <Link to={firebaseUser ? '/chamados' : '/cadastro?tipo=CLIENTE'} className="inline-flex mt-4 text-sm font-semibold text-blue-700 hover:text-blue-900">Publicar um chamado</Link>
+            </div>
+          )}
         </section>
 
         {/* Etapas de funcionamento */}
