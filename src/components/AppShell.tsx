@@ -1,4 +1,4 @@
-import { ClipboardList, Home, LayoutDashboard, LogOut, UserCircle } from 'lucide-react';
+import { ClipboardList, CreditCard, Home, LayoutDashboard, LogOut, UserCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -82,6 +82,10 @@ export function AppShell({
             <NavLink to="/perfil" className={navClass}>
               <UserCircle className="w-4 h-4 shrink-0" />
               <span>Meu Perfil</span>
+            </NavLink>
+            <NavLink to="/planos" className={navClass}>
+              <CreditCard className="w-4 h-4 shrink-0" />
+              <span>Assinatura e planos</span>
             </NavLink>
             <NavLink to="/" className={navClass}>
               <Home className="w-4 h-4 shrink-0" />
