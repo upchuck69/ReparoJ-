@@ -10,6 +10,7 @@ import { CompletarPerfilPage } from './pages/CompletarPerfilPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PainelPage } from './pages/PainelPage';
+import { PlanosPage } from './pages/PlanosPage';
 import { PerfilPage } from './pages/PerfilPage';
 import { RecuperarSenhaPage } from './pages/RecuperarSenhaPage';
 import { SobrePage } from './pages/SobrePage';
@@ -24,6 +25,7 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/sobre" element={<SobrePage />} />
             <Route path="/como-funciona" element={<ComoFuncionaPage />} />
+            <Route path="/planos" element={<PlanosPage />} />
             <Route path="/cadastro" element={<CadastroPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/recuperar-senha" element={<RecuperarSenhaPage />} />
