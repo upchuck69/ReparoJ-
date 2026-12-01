@@ -44,7 +44,7 @@ declare
   v_phone text := nullif(regexp_replace(coalesce(p_telefone, ''), '[^0-9]', '', 'g'), '');
   v_cpf_cnpj text := nullif(regexp_replace(coalesce(p_cpf_cnpj, ''), '[^0-9]', '', 'g'), '');
   v_city text := left(trim(coalesce(p_cidade, '')), 100);
-  v_state text := upper(left(trim(coalesce(p_estado, '')), 2));
+  v_state text := upper(trim(coalesce(p_estado, '')));
 begin
   if v_user is null then
     raise exception 'Sessão obrigatória.' using errcode = '42501';
@@ -67,72 +67,7 @@ begin
   end if;
 
   if char_length(coalesce(p_cidade, '')) > 100
-     or (coalesce(trim(p_estado), '') <> '' and trim(p_estado) !~ '^[A-Za-z]{2}
-    raise exception 'Cidade ou estado inválido.';
-  end if;
-
-  if v_cpf_cnpj is not null and char_length(v_cpf_cnpj) not in (11, 14) then
-    raise exception 'CPF/CNPJ inválido.';
-  end if;
-
-  select coalesce(array_agg(c), array[]::text[])
-    into v_categories
-  from (
-    select distinct c
-    from unnest(coalesce(p_categorias, array[]::text[])) c
-    where c in (
-      'Elétrica', 'Hidráulica', 'Pintura', 'Construção e reformas',
-      'Marcenaria', 'Informática', 'Eletrodomésticos', 'Outros serviços'
-    )
-    limit 8
-  ) allowed;
-
-  update public.profiles_private
-  set nome = trim(p_nome),
-      telefone = v_phone,
-      descricao = coalesce(p_descricao, ''),
-      categorias = v_categories,
-      foto_url = coalesce(p_foto_url, ''),
-      cpf_cnpj = v_cpf_cnpj,
-      cidade = v_city,
-      estado = v_state,
-      exibir_telefone = coalesce(p_exibir_telefone, false),
-      modo_ativo = coalesce(p_modo_ativo, true),
-      notificacoes_email = coalesce(p_notificacoes_email, true),
-      oferece_servicos = coalesce(p_oferece_servicos, false)
-  where id = v_user
-  returning * into v_profile;
-
-  if not found then
-    raise exception 'Perfil não encontrado.';
-  end if;
-
-  update public.profiles_public
-  set nome = v_profile.nome,
-      descricao = v_profile.descricao,
-      categorias = v_profile.categorias,
-      foto_url = v_profile.foto_url,
-      cidade = v_profile.cidade,
-      estado = v_profile.estado,
-      exibir_telefone = v_profile.exibir_telefone,
-      modo_ativo = v_profile.modo_ativo,
-      oferece_servicos = v_profile.oferece_servicos
-  where id = v_user;
-
-  return v_profile;
-end;
-$$;
-
-revoke all on function public.update_own_profile(
-  text[], text, text, text, text, boolean, text, boolean, text, boolean, boolean, text
-) from public, anon;
-
-grant execute on function public.update_own_profile(
-  text[], text, text, text, text, boolean, text, boolean, text, boolean, boolean, text
-) to authenticated;
-
-notify pgrst, 'reload schema';
-) then
+     or (v_state <> '' and v_state !~ '^[A-Z]{2}$') then
     raise exception 'Cidade ou estado inválido.';
   end if;
 
